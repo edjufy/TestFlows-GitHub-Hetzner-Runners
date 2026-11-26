@@ -41,6 +41,9 @@ from .hclient import HClient as Client
 current_dir = os.path.dirname(__file__)
 deploy_scripts_folder = "/home/ubuntu/.github-hetzner-runners/scripts/"
 deploy_configs_folder = "/home/ubuntu/.github-hetzner-runners/"
+deploy_github_app_private_key = os.path.join(
+    deploy_configs_folder, "github-app-private-key.pem"
+)
 
 
 def get_server(config: Config) -> Server:
@@ -230,6 +233,14 @@ def deploy(args, config: Config, redeploy=False):
                 "config.yaml",
             )
 
+    if config.check_github_app():
+        with Action(f"Copying GitHub App private key {config.github_app_private_key}"):
+            scp(
+                source=config.github_app_private_key,
+                destination=f"root@{ip}:{deploy_github_app_private_key}",
+            )
+            ssh(server, f"chmod 600 {deploy_github_app_private_key}", stacklevel=4)
+
     with Action("Fixing ownership of any copied configs"):
         ssh(server, f"chown -R ubuntu:ubuntu {deploy_configs_folder}", stacklevel=4)
 
@@ -254,6 +265,7 @@ def install(args, config: Config, server: BoundServer = None):
             github_token=config.github_token,
             github_repository=config.github_repository,
             hetzner_token=config.hetzner_token,
+            github_app_private_key=deploy_github_app_private_key,
         )
         command += " service install -f'\""
 

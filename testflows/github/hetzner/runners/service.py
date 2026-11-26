@@ -22,6 +22,7 @@ SERVICE = f"/etc/systemd/system/{NAME}.service"
 from .actions import Action
 from .logger import decode_message
 from .config import config_vars
+from .github_auth import uses_github_app
 
 
 def command_options(
@@ -29,6 +30,7 @@ def command_options(
     github_token="$GITHUB_TOKEN",
     github_repository="$GITHUB_REPOSITORY",
     hetzner_token="$HETZNER_TOKEN",
+    github_app_private_key=None,
 ):
     """Build service install command options not including:
 
@@ -36,9 +38,19 @@ def command_options(
     --github-repository
     --hetzner-token
     --ssh-key
+
+    If GitHub App authentication is configured, then --github-app-id,
+    --github-app-installation-id and --github-app-private-key are used
+    instead of --github-token. The github_app_private_key argument overrides
+    the private key path, for example, the path on a cloud service server.
     """
     command = ""
-    command += f" --github-token {github_token}"
+    if uses_github_app(config):
+        command += f" --github-app-id {config.github_app_id}"
+        command += f" --github-app-installation-id {config.github_app_installation_id}"
+        command += f" --github-app-private-key {github_app_private_key or config.github_app_private_key}"
+    else:
+        command += f" --github-token {github_token}"
     command += f" --github-repository {github_repository}"
     command += f" --hetzner-token {hetzner_token}"
     command += f" --config {config.config_file}" if config.config_file else ""
@@ -116,7 +128,10 @@ def install(args, config):
             "Restart=always\n"
             "KillSignal=SIGINT\n"
             "TimeoutStopSec=90\n"
-            f"Environment=GITHUB_TOKEN={config.github_token}\n"
+        )
+        if config.github_token or not uses_github_app(config):
+            contents += f"Environment=GITHUB_TOKEN={config.github_token}\n"
+        contents += (
             f"Environment=GITHUB_REPOSITORY={config.github_repository}\n"
             f"Environment=HETZNER_TOKEN={config.hetzner_token}\n"
         )
