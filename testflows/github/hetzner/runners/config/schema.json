@@ -13,6 +13,21 @@
                     "type": "string",
                     "examples": ["${GITHUB_TOKEN}"]
                 },
+                "github_app_id": {
+                    "description": "GitHub App id used to authenticate as a GitHub App installation instead of using github_token, requires github_app_installation_id and github_app_private_key, takes precedence over github_token, default: ${GITHUB_APP_ID}",
+                    "type": ["integer", "string"],
+                    "examples": ["${GITHUB_APP_ID}", 123456]
+                },
+                "github_app_installation_id": {
+                    "description": "GitHub App installation id, default: ${GITHUB_APP_INSTALLATION_ID}",
+                    "type": ["integer", "string"],
+                    "examples": ["${GITHUB_APP_INSTALLATION_ID}", 12345678]
+                },
+                "github_app_private_key": {
+                    "description": "Path to GitHub App private key (PEM) file, default: ${GITHUB_APP_PRIVATE_KEY_PATH}",
+                    "type": "string",
+                    "examples": ["${GITHUB_APP_PRIVATE_KEY_PATH}", "~/.github-hetzner-runners/github-app.pem"]
+                },
                 "github_repository": {
                     "description": "GitHub repository",
                     "type": "string",

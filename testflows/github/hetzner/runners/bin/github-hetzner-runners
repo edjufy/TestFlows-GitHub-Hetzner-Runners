@@ -83,7 +83,8 @@ description = f"""Auto-scaling GitHub Actions runners service using Hetzner Clou
 
     * Command line arguments (highest precedence)
     * Project configuration (if --project is specified or project is set)
-    * Environment variables ($GITHUB_TOKEN, $GITHUB_REPOSITORY, $HETZNER_TOKEN, $GITHUB_HETZNER_RUNNERS_CONFIG)
+    * Environment variables ($GITHUB_TOKEN, $GITHUB_REPOSITORY, $HETZNER_TOKEN, $GITHUB_HETZNER_RUNNERS_CONFIG,
+      $GITHUB_APP_ID, $GITHUB_APP_INSTALLATION_ID, $GITHUB_APP_PRIVATE_KEY_PATH)
     * Configuration file (specified via --config or the default user config '{default_user_config}')
     * Default values (lowest precedence)
 """
@@ -136,6 +137,31 @@ def argparser():
         metavar="token",
         type=str,
         help="GitHub token, default: project config or $GITHUB_TOKEN environment variable",
+    )
+
+    parser.add_argument(
+        "--github-app-id",
+        metavar="id",
+        type=int,
+        help=(
+            "GitHub App id to authenticate as a GitHub App installation instead of using a token,\n"
+            "requires --github-app-installation-id and --github-app-private-key,\n"
+            "takes precedence over --github-token, default: $GITHUB_APP_ID environment variable"
+        ),
+    )
+
+    parser.add_argument(
+        "--github-app-installation-id",
+        metavar="id",
+        type=int,
+        help="GitHub App installation id, default: $GITHUB_APP_INSTALLATION_ID environment variable",
+    )
+
+    parser.add_argument(
+        "--github-app-private-key",
+        metavar="path",
+        type=args.path_type,
+        help="path to GitHub App private key (PEM) file, default: $GITHUB_APP_PRIVATE_KEY_PATH environment variable",
     )
 
     parser.add_argument(

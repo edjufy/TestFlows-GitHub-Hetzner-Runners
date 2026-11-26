@@ -1,5 +1,9 @@
 config:
     github_token: ${GITHUB_TOKEN}
+    # GitHub App authentication instead of github_token (all three required)
+    #github_app_id: ${GITHUB_APP_ID}
+    #github_app_installation_id: ${GITHUB_APP_INSTALLATION_ID}
+    #github_app_private_key: ${GITHUB_APP_PRIVATE_KEY_PATH}
     github_repository: ${GITHUB_REPOSITORY}
     hetzner_token: ${HETZNER_TOKEN}
     ssh_key: "~/.ssh/id_rsa.pub"

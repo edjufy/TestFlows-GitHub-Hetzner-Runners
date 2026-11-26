@@ -122,6 +122,9 @@ class Config:
     """Program configuration class."""
 
     github_token: str = os.getenv("GITHUB_TOKEN")
+    github_app_id: int = os.getenv("GITHUB_APP_ID")
+    github_app_installation_id: int = os.getenv("GITHUB_APP_INSTALLATION_ID")
+    github_app_private_key: str = os.getenv("GITHUB_APP_PRIVATE_KEY_PATH")
     github_repository: str = os.getenv("GITHUB_REPOSITORY")
     hetzner_token: str = os.getenv("HETZNER_TOKEN")
     ssh_key: str = os.path.expanduser("~/.ssh/id_rsa.pub")
@@ -190,6 +193,9 @@ class Config:
         if self.logger_format is None:
             self.logger_format = logger_format
 
+        if self.github_app_private_key:
+            self.github_app_private_key = path(self.github_app_private_key)
+
     def update(self, args):
         """Update configuration file using command line arguments."""
         for attr in vars(self):
@@ -234,14 +240,65 @@ class Config:
             parameters = ["github_token", "github_repository", "hetzner_token"]
 
         for name in parameters:
+            if name == "github_token" and self.check_github_app():
+                continue
             value = getattr(self, name)
             if value:
                 continue
             print(
-                f"argument error: --{name.lower().replace('_','-')} is not defined",
+                f"argument error: --{name.lower().replace('_','-')} is not defined"
+                + (
+                    " (or use --github-app-id, --github-app-installation-id and --github-app-private-key)"
+                    if name == "github_token"
+                    else ""
+                ),
                 file=sys.stderr,
             )
             sys.exit(1)
+
+    def check_github_app(self):
+        """Check GitHub App authentication parameters.
+
+        Returns True if GitHub App authentication is configured and
+        False if none of its parameters are set. Exits with an error
+        if GitHub App authentication is only partially configured.
+        GitHub App authentication takes precedence over github_token.
+        """
+        parameters = [
+            "github_app_id",
+            "github_app_installation_id",
+            "github_app_private_key",
+        ]
+        missing = [name for name in parameters if not getattr(self, name)]
+
+        if len(missing) == len(parameters):
+            return False
+
+        for name in missing:
+            print(
+                f"argument error: --{name.lower().replace('_','-')} is not defined, "
+                "GitHub App authentication requires --github-app-id, "
+                "--github-app-installation-id and --github-app-private-key",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
+        for name in ["github_app_id", "github_app_installation_id"]:
+            if not str(getattr(self, name)).strip().isdigit():
+                print(
+                    f"argument error: --{name.lower().replace('_','-')} is not an integer",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
+
+        if not os.path.isfile(self.github_app_private_key):
+            print(
+                f"argument error: --github-app-private-key file '{self.github_app_private_key}' does not exist",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
+        return True
 
 
 def read(path: str):
@@ -287,6 +344,20 @@ def parse_config(filename: str):
         assert (
             False
         ), "config.startup_x64_script is deprecated, see the new config.scripts option"
+
+    for name in ["github_app_id", "github_app_installation_id"]:
+        if doc.get(name) is not None:
+            v = doc[name]
+            assert (
+                isinstance(v, (int, str)) and str(v).strip().isdigit()
+            ), f"config.{name}: is not an integer"
+            doc[name] = int(v)
+
+    if doc.get("github_app_private_key") is not None:
+        assert isinstance(
+            doc["github_app_private_key"], str
+        ), "config.github_app_private_key: is not a string"
+        doc["github_app_private_key"] = path(doc["github_app_private_key"])
 
     if doc.get("ssh_key") is not None:
         assert isinstance(doc["ssh_key"], str), "config.ssh_key: is not a string"
