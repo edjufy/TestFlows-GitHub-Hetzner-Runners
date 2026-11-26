@@ -208,6 +208,7 @@ The following projects are using **github-hetzner-runners** to enable self-hoste
 * Python >= 3.7
 * `Hetzner Cloud <https://www.hetzner.com/cloud>`_ account
 * GitHub API classic token with privileges to manage self-hosted runners
+  or a GitHub App (see `Using a GitHub App Instead of a Classic Token`_)
 
 :❗Warning:
    You must use a classic token. Fine-grained tokens are not supported.
@@ -291,6 +292,72 @@ Alternatively, you can pass the required options using the command line as follo
 .. code-block:: bash
 
    github-hetzner-runners --github-token <GITHUB_TOKEN> --github-repository <GITHUB_REPOSITORY> --hetzner-token <HETZNER_TOKEN>
+
+.. _Using a GitHub App Instead of a Classic Token:
+
+================================================
+🔑 Using a GitHub App Instead of a Classic Token
+================================================
+
+Instead of a classic token, the service can authenticate as a GitHub App installation.
+It then uses short-lived installation access tokens that are refreshed automatically,
+so no personal classic token is needed.
+
+❶ Create a GitHub App (in your user or organization **Settings** → **Developer settings** → **GitHub Apps**) with:
+
+* **Webhook**: not active (uncheck **Active**, no webhook is needed)
+* **Repository permissions**:
+
+  * **Administration**: Read and write (to register and delete self-hosted runners)
+  * **Actions**: Read-only (to list workflow runs and jobs)
+  * **Metadata**: Read-only (mandatory)
+
+❷ Generate a private key for the app and save the downloaded *.pem* file.
+
+❸ Install the app on the repository that the runners serve and note the installation id,
+which is the number at the end of the installation's settings page URL
+(*https://github.com/settings/installations/<installation id>*).
+
+❹ Pass the app id, the installation id, and the path to the private key file
+instead of the GitHub token:
+
+.. code-block:: bash
+
+   export GITHUB_APP_ID=123456
+   export GITHUB_APP_INSTALLATION_ID=12345678
+   export GITHUB_APP_PRIVATE_KEY_PATH=~/.github-hetzner-runners/github-app.pem
+   export GITHUB_REPOSITORY=testflows/testflows-github-hetzner-runners
+   export HETZNER_TOKEN=GJzdc...
+
+   github-hetzner-runners
+
+or using the command line options:
+
+.. code-block:: bash
+
+   github-hetzner-runners --github-app-id <APP_ID> --github-app-installation-id <INSTALLATION_ID> --github-app-private-key <PATH_TO_PEM> --github-repository <GITHUB_REPOSITORY> --hetzner-token <HETZNER_TOKEN>
+
+or using the configuration file:
+
+.. code-block:: yaml
+
+   config:
+      github_app_id: ${GITHUB_APP_ID}
+      github_app_installation_id: ${GITHUB_APP_INSTALLATION_ID}
+      github_app_private_key: ~/.github-hetzner-runners/github-app.pem
+
+All three options must be set together, otherwise the program exits with an error.
+When both a GitHub App and a GitHub token are configured, the GitHub App is used.
+
+:✋ Note:
+   Project configurations (**projects add/update**) only store the GitHub token.
+   Use the options, the environment variables, or the configuration file for GitHub App authentication.
+
+:✋ Note:
+   **service install** passes the GitHub App options to the service. **cloud deploy** and **cloud redeploy**
+   copy the private key to the cloud service server (*/home/ubuntu/.github-hetzner-runners/github-app-private-key.pem*)
+   and configure the service to use it. The version of **github-hetzner-runners** installed on the cloud service server
+   must support GitHub App authentication.
 
 ===========================
 🎯 Getting Started Tutorial
