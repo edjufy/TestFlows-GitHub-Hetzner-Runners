@@ -21,11 +21,11 @@ from .actions import Action
 from . import metrics
 
 
-def api_watch(terminate: Event, github_token: str, interval: int = 60):
+def api_watch(terminate: Event, github_auth: Auth.Auth, interval: int = 60):
     """Watch API calls consumption."""
 
     with Action("Logging in to GitHub"):
-        github = Github(auth=Auth.Token(github_token))
+        github = Github(auth=github_auth)
 
     with Action("Checking current API calls consumption rate"):
         calls, total = github.rate_limiting
@@ -44,7 +44,7 @@ def api_watch(terminate: Event, github_token: str, interval: int = 60):
 
         if i >= interval:
             with Action("Logging in to GitHub"):
-                github = Github(auth=Auth.Token(github_token))
+                github = Github(auth=github_auth)
                 github.get_rate_limit()
 
             with Action("Checking current API calls consumption rate"):

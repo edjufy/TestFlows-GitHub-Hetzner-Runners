@@ -24,6 +24,7 @@ from hcloud.servers.domain import Server
 
 from .actions import Action
 from .config import Config
+from .github_auth import get_github_auth
 from .server import ssh_command, ip_address
 from .scale_up import server_name_prefix, runner_name_prefix, get_volume_name
 from .hclient import HClient as Client
@@ -57,7 +58,7 @@ def list(args, config: Config):
         client = Client(token=config.hetzner_token)
 
     with Action("Logging in to GitHub"):
-        github = Github(auth=Auth.Token(config.github_token))
+        github = Github(auth=get_github_auth(config))
 
     with Action(f"Getting repository {config.github_repository}"):
         repo: Repository = github.get_repo(config.github_repository)
@@ -207,7 +208,8 @@ def delete(args, config: Config):
         client = Client(token=config.hetzner_token)
 
     with Action("Logging in to GitHub"):
-        github = Github(auth=Auth.Token(config.github_token))
+        github_auth: Auth.Auth = get_github_auth(config)
+        github = Github(auth=github_auth)
 
     with Action(f"Getting repository {config.github_repository}"):
         repo: Repository = github.get_repo(config.github_repository)
@@ -269,7 +271,7 @@ def delete(args, config: Config):
                 f"https://api.github.com/repos/{config.github_repository}/actions/runners/{runner.id}",
                 headers={
                     "Accept": "application/vnd.github+json",
-                    "Authorization": f"Bearer {config.github_token}",
+                    "Authorization": f"Bearer {github_auth.token}",
                     "X-GitHub-Api-Version": "2022-11-28",
                 },
                 method="DELETE",

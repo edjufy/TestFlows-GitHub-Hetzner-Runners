@@ -20,6 +20,7 @@ import github
 from .actions import Action
 from .config import Config
 from .config import check_prices
+from .github_auth import get_github_auth
 from .streamingyaml import StreamingYAMLWriter
 from .hclient import HClient as Client
 from .utils import get_runner_server_type_and_location
@@ -160,7 +161,7 @@ def login_and_get_prices(
         client = Client(token=config.hetzner_token)
 
     with Action("Logging in to GitHub"):
-        github = Github(auth=Auth.Token(config.github_token), per_page=100)
+        github = Github(auth=get_github_auth(config), per_page=100)
 
     with Action(f"Getting repository {config.github_repository}"):
         repo: Repository = github.get_repo(config.github_repository)

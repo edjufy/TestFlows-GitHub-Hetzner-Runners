@@ -42,6 +42,7 @@ from .scale_up import (
 from .logger import logger
 from .server import age
 from .config import Config
+from .github_auth import get_github_auth
 from .hclient import HClient as Client
 from .ordered_set import OrderedSet as set
 
@@ -430,7 +431,7 @@ def scale_down(
     interval_period: int = config.scale_down_interval
     scaleup_interval_period: int = config.scale_up_interval
     hetzner_token: str = config.hetzner_token
-    github_token: str = config.github_token
+    github_auth: Auth.Auth = get_github_auth(config)
     github_repository: str = config.github_repository
     recycle: bool = config.recycle
     recycle_grace_period: int = config.recycle_grace_period
@@ -449,7 +450,7 @@ def scale_down(
         client = Client(token=hetzner_token)
 
     with Action("Logging in to GitHub"):
-        github = Github(auth=Auth.Token(github_token), per_page=100)
+        github = Github(auth=github_auth, per_page=100)
 
     with Action(f"Getting repository {github_repository}"):
         repo: Repository = github.get_repo(github_repository)

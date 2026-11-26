@@ -25,6 +25,7 @@ from .request import request
 from .args import image_type
 from .logger import logger
 from . import metrics
+from .github_auth import get_github_auth
 from .config import Config, check_image, check_startup_script, check_setup_script, check_recycle_script
 from .config import standby_runner as StandbyRunner
 from .hclient import HClient as Client
@@ -145,7 +146,7 @@ def server_setup(
     server: BoundServer,
     setup_script: str,
     startup_script: str,
-    github_token: str,
+    github_auth: Auth.Auth,
     github_repository: str,
     runner_labels: str,
     timeout: float = 60,
@@ -161,7 +162,7 @@ def server_setup(
             f"https://api.github.com/repos/{github_repository}/actions/runners/registration-token",
             headers={
                 "Accept": "application/vnd.github+json",
-                "Authorization": f"Bearer {github_token}",
+                "Authorization": f"Bearer {github_auth.token}",
                 "X-GitHub-Api-Version": "2022-11-28",
             },
             data={},
@@ -750,7 +751,7 @@ def create_server(
     server_net_config: ServerCreatePublicNetwork,
     startup_script: str,
     setup_script: str,
-    github_token: str,
+    github_auth: Auth.Auth,
     github_repository: str,
     ssh_keys: list[SSHKey],
     volumes: list[BoundVolume],
@@ -877,7 +878,7 @@ def create_server(
         server=response.server,
         setup_script=setup_script,
         startup_script=startup_script,
-        github_token=github_token,
+        github_auth=github_auth,
         github_repository=github_repository,
         runner_labels=",".join(labels),
         timeout=timeout,
@@ -894,7 +895,7 @@ def recycle_server(
     server_image: Image,
     startup_script: str,
     setup_script: str,
-    github_token: str,
+    github_auth: Auth.Auth,
     github_repository: str,
     ssh_key: SSHKey,
     timeout=60,
@@ -966,7 +967,7 @@ def recycle_server(
         server=server,
         setup_script=setup_script,
         startup_script=startup_script,
-        github_token=github_token,
+        github_auth=github_auth,
         github_repository=github_repository,
         runner_labels=",".join(labels),
         timeout=timeout,
@@ -1164,7 +1165,7 @@ def scale_up(
     config: Config,
 ):
     """Scale up service."""
-    github_token: str = config.github_token
+    github_auth: Auth.Auth = get_github_auth(config)
     github_repository: str = config.github_repository
     hetzner_token: str = config.hetzner_token
     default_server_type: ServerType = config.default_server_type
@@ -1296,7 +1297,7 @@ def scale_up(
                                     server_image=server_image,
                                     startup_script=startup_script,
                                     setup_script=setup_script,
-                                    github_token=github_token,
+                                    github_auth=github_auth,
                                     github_repository=github_repository,
                                     ssh_key=ssh_keys[0],
                                     timeout=max_server_ready_time,
@@ -1410,7 +1411,7 @@ def scale_up(
                     server_net_config=server_net_config,
                     setup_script=setup_script,
                     startup_script=startup_script,
-                    github_token=github_token,
+                    github_auth=github_auth,
                     github_repository=github_repository,
                     ssh_keys=ssh_keys,
                     volumes=volumes,
@@ -1426,7 +1427,7 @@ def scale_up(
                 futures.append(future)
 
     with Action("Logging in to GitHub"):
-        github = Github(auth=Auth.Token(github_token), per_page=100)
+        github = Github(auth=github_auth, per_page=100)
 
     with Action(f"Getting repository {github_repository}"):
         repo: Repository = github.get_repo(github_repository)

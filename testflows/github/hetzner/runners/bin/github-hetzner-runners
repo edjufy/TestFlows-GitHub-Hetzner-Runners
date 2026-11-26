@@ -40,6 +40,7 @@ from testflows.github.hetzner.runners.actions import Action
 from testflows.github.hetzner.runners.scale_up import scale_up
 from testflows.github.hetzner.runners.scale_down import scale_down
 from testflows.github.hetzner.runners.api_watch import api_watch
+from testflows.github.hetzner.runners.github_auth import get_github_auth
 from testflows.github.hetzner.runners.logger import (
     logger,
     configure as configure_logger,
@@ -1809,7 +1810,7 @@ def main(config, worker_pool: ThreadPoolExecutor, terminate_timeout=60):
             )
 
         with Action("Logging in to GitHub"):
-            github = Github(auth=Auth.Token(config.github_token), per_page=100)
+            github = Github(auth=get_github_auth(config), per_page=100)
 
         with Action(f"Getting repository {config.github_repository}"):
             repo: Repository = github.get_repo(config.github_repository)
@@ -1865,7 +1866,7 @@ def main(config, worker_pool: ThreadPoolExecutor, terminate_timeout=60):
                 api_watch_service: Future = worker_pool.submit(
                     api_watch,
                     terminate=terminate,
-                    github_token=config.github_token,
+                    github_auth=get_github_auth(config),
                 )
 
             while True:
