@@ -616,7 +616,7 @@ def filtered_servers(servers: list[RunnerServer], with_label: list[str]):
 
 
 def check_max_servers_for_label_reached(
-    max_servers_for_label, job_labels, servers, futures=None
+    max_servers_for_label, job_labels, servers, futures=None, exclude_name=None
 ):
     """Check if we've reached any label-specific limits for the given job labels.
 
@@ -637,7 +637,9 @@ def check_max_servers_for_label_reached(
         # Check if job has all labels in this set
         if label_set.issubset(job_labels):
             # Count servers with these labels (including those being created)
-            count = get_server_count_with_labels(servers, label_set, futures)
+            count = get_server_count_with_labels(
+                servers, label_set, futures, exclude_name=exclude_name
+            )
 
             # If we've reached the limit, don't scale up
             if count >= max_count:
@@ -1044,9 +1046,8 @@ def max_servers_in_workflow_run_reached(
         if futures:
             servers_in_run_count = len(servers_in_run) + sum(
                 1
-                for future in futures
-                if hasattr(future, "server_name")
-                and future.server_name.startswith(run_server_name_prefix)
+                for future in pending_server_futures(futures, exclude_name=server_name)
+                if future.server_name.startswith(run_server_name_prefix)
             )
         else:
             servers_in_run_count = len(servers_in_run)
@@ -1099,7 +1100,13 @@ def recyclable_server_match(
 
 
 def set_future_attributes(
-    future, name, server_type, server_location, server_volumes, labels
+    future,
+    name,
+    server_type,
+    server_location,
+    server_volumes,
+    labels,
+    provides_server=True,
 ):
     """Set common attributes on a future object.
 
@@ -1109,37 +1116,74 @@ def set_future_attributes(
         server_type: The server type
         server_location: The server location
         labels: The server labels
+        provides_server: True if the future creates or recycles a server,
+            False if it only reports a reached limit
     """
     future.server_name = name
     future.server_type = server_type
     future.server_location = server_location
     future.server_volumes = server_volumes
     future.server_labels = labels
+    future.provides_server = provides_server
 
 
-def get_total_server_count(servers, futures=None):
+def pending_server_futures(futures=None, exclude_name=None):
+    """Return one future per server that is being created or recycled.
+
+    create_runner_server() submits one future per server type and location
+    attempt for the same server name, and every attempt after the first
+    successful one is canceled. So the number of futures is not the number
+    of servers: count each server name once. Futures that only report a
+    reached limit provide no server and are not counted.
+
+    Args:
+        futures: List of futures for servers being created (optional)
+        exclude_name: Server name to leave out, the server the caller is
+            about to create (optional)
+
+    Returns:
+        list: One future per pending server name
+    """
+    pending = {}
+    for future in futures or []:
+        if not getattr(future, "provides_server", True):
+            continue
+        name = getattr(future, "server_name", None)
+        if name is None or name == exclude_name:
+            continue
+        pending.setdefault(name, future)
+    return list(pending.values())
+
+
+def get_total_server_count(servers, futures=None, exclude_name=None):
     """Get the total count of servers including those being created.
 
     Args:
         servers: List of existing servers
         futures: List of futures for servers being created (optional)
+        exclude_name: Server name to leave out of the futures, the server
+            the caller is about to create (optional)
 
     Returns:
         int: Total count of servers
     """
     count = len(servers)
+
     if futures:
-        count += len(futures)
+        count += len(pending_server_futures(futures, exclude_name=exclude_name))
+
     return count
 
 
-def get_server_count_with_labels(servers, label_set, futures=None):
+def get_server_count_with_labels(servers, label_set, futures=None, exclude_name=None):
     """Get the count of servers with specific labels, including those being created.
 
     Args:
         servers: List of existing servers
         label_set: Set of labels to check for
         futures: List of futures for servers being created (optional)
+        exclude_name: Server name to leave out of the futures, the server
+            the caller is about to create (optional)
 
     Returns:
         int: Count of servers with the specified labels
@@ -1149,7 +1193,7 @@ def get_server_count_with_labels(servers, label_set, futures=None):
     if futures:
         count += sum(
             1
-            for future in futures
+            for future in pending_server_futures(futures, exclude_name=exclude_name)
             if hasattr(future, "server_labels")
             and label_set.issubset(future.server_labels)
         )
@@ -1345,7 +1389,9 @@ def scale_up(
                     pass
 
                 if max_servers is not None:
-                    total_servers_count = get_total_server_count(servers, futures)
+                    total_servers_count = get_total_server_count(
+                        servers, futures, exclude_name=name
+                    )
                     if total_servers_count >= max_servers:
                         with Action(
                             f"Maximum number of servers {max_servers} has been reached",
@@ -1365,6 +1411,7 @@ def scale_up(
                                 server_location,
                                 server_volumes,
                                 labels,
+                                provides_server=False,
                             )
                             futures.append(future)
                             raise StopIteration("maximum number of servers reached")
@@ -1372,7 +1419,11 @@ def scale_up(
                 # Check label-specific limits
                 if max_servers_for_label:
                     limit_reached, limit_info = check_max_servers_for_label_reached(
-                        max_servers_for_label, labels, servers, futures
+                        max_servers_for_label,
+                        labels,
+                        servers,
+                        futures,
+                        exclude_name=name,
                     )
                     if limit_reached:
                         label_set, count, max_count = limit_info
@@ -1394,6 +1445,7 @@ def scale_up(
                                 server_location,
                                 server_volumes,
                                 labels,
+                                provides_server=False,
                             )
                             futures.append(future)
                             return
